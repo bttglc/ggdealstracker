@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -15,11 +16,13 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -62,7 +65,14 @@ private val white = ColorProvider(Color.White)
 private val atlGreen = ColorProvider(Color(0xFF4CD97B))
 private val errorRed = ColorProvider(Color(0xFFFF8A80))
 
+/** Below this height (about one home-screen row) the header moves to the end of the list. */
+private val tallHeight = 120.dp
+
 class DealsWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(
+        setOf(DpSize(180.dp, 40.dp), DpSize(180.dp, tallHeight)),
+    )
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = DealStore.get(context)
         provideContent {
@@ -89,8 +99,13 @@ class RefreshAction : ActionCallback {
     }
 }
 
+/**
+ * Tall widget: header, error, then the list. One row high: the list fills the widget and
+ * the header and error sit after the last deal, so the visible lines are all deals.
+ */
 @Composable
 private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean) {
+    val compact = LocalSize.current.height < tallHeight
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -99,26 +114,47 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean) {
             .cornerRadius(20.dp)
             .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Header(snapshot, refreshing)
-        snapshot?.error?.let {
-            Text(
-                text = it,
-                maxLines = 2,
-                style = TextStyle(color = errorRed, fontSize = 11.sp),
-                modifier = GlanceModifier.padding(end = 8.dp, bottom = 4.dp),
-            )
+        if (!compact) {
+            Header(snapshot, refreshing)
+            ErrorLine(snapshot?.error)
         }
         when {
             snapshot == null || (snapshot.updatedAt == 0L && snapshot.deals.isEmpty()) -> Message(
-                if (refreshing) "Loading prices…" else "Tap to add your gg.deals API key and Steam profile",
+                when {
+                    refreshing -> "Loading prices…"
+                    compact && snapshot?.error != null -> snapshot.error
+                    else -> "Tap to add your gg.deals API key and Steam profile"
+                },
                 actionStartActivity<MainActivity>(),
             )
-            snapshot.deals.isEmpty() -> Message("No offers for your wishlist right now", null)
+            snapshot.deals.isEmpty() -> Message(
+                if (compact && snapshot.error != null) snapshot.error else "No offers for your wishlist right now",
+                actionStartActivity<MainActivity>(),
+            )
             else -> LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
                 items(snapshot.deals, itemId = { it.appId.toLong() }) { DealRow(it) }
+                if (compact) {
+                    item(itemId = -1L) {
+                        Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Header(snapshot, refreshing)
+                            ErrorLine(snapshot.error)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ErrorLine(error: String?) {
+    if (error == null) return
+    Text(
+        text = error,
+        maxLines = 2,
+        style = TextStyle(color = errorRed, fontSize = 11.sp),
+        modifier = GlanceModifier.padding(end = 8.dp, bottom = 4.dp),
+    )
 }
 
 @Composable

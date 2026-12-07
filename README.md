@@ -2,7 +2,7 @@
 
 Android home-screen widget that lists every game on your Steam wishlist with its cheapest current price from [GG.deals](https://gg.deals/). Each row has a shop icon, the game name, the discount and the price in euro. The discount turns green when the price is at its all-time low.
 
-The widget is always dark: black background, white text and white [Arcticons](https://github.com/Arcticons-Team/Arcticons) line icons.
+The widget is always dark: black background, white text and white [Arcticons](https://github.com/Arcticons-Team/Arcticons) line icons. It starts one row high and resizes to any size, down to 3x1. At one row the deals fill the widget and scroll, with the GG.deals credit, update time and refresh button after the last deal; from two rows up those sit in a header.
 
 Unofficial, not affiliated with GG.deals. Prices come from the [GG.deals API](https://gg.deals/api/).
 
