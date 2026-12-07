@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GG Deals Tracker</string>
+    <string name="widget_name">Wishlist deals</string>
+    <string name="widget_description">Cheapest gg.deals price for each game on your Steam wishlist</string>
+</resources>

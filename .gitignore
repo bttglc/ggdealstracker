@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.direnv/
+.idea/
+*.iml
+.DS_Store
+
+# Release signing key and its passwords. Back these up; never commit them.
+signing/
+*.jks
+*.keystore
