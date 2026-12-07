@@ -1,9 +1,19 @@
+<!-- Price-tag outline in the style of Arcticons: white stroke, no fill, no background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="2.1" android:scaleY="2.1"
-        android:translateX="28.8" android:translateY="28.8">
-        <path android:fillColor="#FFFFFFFF"
-            android:pathData="M21.41,11.58l-9,-9C12.05,2.22 11.55,2 11,2H4c-1.1,0 -2,0.9 -2,2v7c0,0.55 0.22,1.05 0.59,1.42l9,9c0.36,0.36 0.86,0.58 1.41,0.58 0.55,0 1.05,-0.22 1.41,-0.59l7,-7c0.37,-0.36 0.59,-0.86 0.59,-1.41 0,-0.55 -0.23,-1.06 -0.59,-1.42zM5.5,7C4.67,7 4,6.33 4,5.5S4.67,4 5.5,4 7,4.67 7,5.5 6.33,7 5.5,7z" />
-    </group>
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M34.68,30.48 L52.18,30.48 Q55.68,30.48 58.15,32.95 L83.51,58.31 Q86.48,61.28 83.51,64.25 L63.75,84 Q61.28,86.48 58.8,84 L32.95,58.15 Q30.48,55.68 30.48,52.18 L30.48,34.68 Q30.48,30.48 34.68,30.48 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M36.5,40.98 a4.48,4.48 0 1,0 8.96,0 a4.48,4.48 0 1,0 -8.96,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
