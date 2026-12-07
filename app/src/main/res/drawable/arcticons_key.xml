@@ -1,0 +1,26 @@
+<!-- Arcticons "key" (CC BY-SA 4.0), https://github.com/Arcticons-Team/Arcticons
+     Converted to a vector drawable with stroke width 2.5 instead of 1. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M4.5,24 a8.55,8.55 0 1,0 17.1,0 a8.55,8.55 0 1,0 -17.1,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M43.5,32.55 L43.5,24 L43.5,24 L21.59,24"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M37.89,28.93 L37.89,24"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

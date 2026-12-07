@@ -2,6 +2,8 @@
 
 Android home-screen widget that lists every game on your Steam wishlist with its cheapest current price from [GG.deals](https://gg.deals/). Each row has a shop icon, the game name, the discount and the price in euro. The discount turns green when the price is at its all-time low.
 
+The widget is always dark: black background, white text and white [Arcticons](https://github.com/Arcticons-Team/Arcticons) line icons.
+
 Unofficial, not affiliated with GG.deals. Prices come from the [GG.deals API](https://gg.deals/api/).
 
 ## Install with Obtainium
@@ -22,7 +24,7 @@ The GG.deals API returns, per Steam app ID, the lowest current price in official
 | Column | Source |
 | --- | --- |
 | Price | The lower of the official-store and keyshop prices, region Italy (EUR). |
-| Icon | Key icon for a keyshop price. Steam logo when the official-store price equals Steam's own current price for Italy. Shop icon for any other official store. |
+| Icon | Key for a keyshop price. Steam logo when the official-store price equals Steam's own current price for Italy. Shopping basket for any other official store. |
 | Discount | `1 - price / regular`, where `regular` is Steam's undiscounted price for Italy from the Steam store API. Empty for games Steam doesn't sell. |
 | Green | Price is at or below gg.deals' historical low for the same kind of shop (official store or keyshop). |
 
@@ -52,4 +54,8 @@ The version name comes from the tag (`0.2.0`) and the version code from its numb
 
 ## Credits
 
-Price data from [GG.deals](https://gg.deals/). Icons from [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0) and [Simple Icons](https://simpleicons.org/) (CC0).
+Price data from [GG.deals](https://gg.deals/).
+
+Widget icons are [Arcticons](https://github.com/Arcticons-Team/Arcticons) by the Arcticons team, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): `steam`, `shopping`, `key` and `emoji_anticlockwise_downwards_and_upwards_open_circle_arrows`. They were converted from SVG to Android vector drawables with the stroke width raised from 1 to 2.5 so they stay legible at 18dp. The converted files, `app/src/main/res/drawable/arcticons_*.xml`, are under the same CC BY-SA 4.0 license.
+
+The launcher icon is the "local_offer" icon from [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0).

@@ -10,10 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -32,7 +30,6 @@ import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.action.ActionParameters
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -47,6 +44,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import io.github.bttglc.ggdealstracker.R
 import io.github.bttglc.ggdealstracker.data.Deal
 import io.github.bttglc.ggdealstracker.data.DealStore
@@ -59,7 +57,10 @@ import java.util.Currency
 import java.util.Date
 import java.util.Locale
 
-private val atlGreen = ColorProvider(day = Color(0xFF137333), night = Color(0xFF81C995))
+// Always dark, whatever the system theme: black background, white text and icons.
+private val white = ColorProvider(Color.White)
+private val atlGreen = ColorProvider(Color(0xFF4CD97B))
+private val errorRed = ColorProvider(Color(0xFFFF8A80))
 
 class DealsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -67,9 +68,7 @@ class DealsWidget : GlanceAppWidget() {
         provideContent {
             val snapshot by store.snapshot.collectAsState()
             val refreshing by store.refreshing.collectAsState()
-            GlanceTheme {
-                DealsContent(snapshot, refreshing)
-            }
+            DealsContent(snapshot, refreshing)
         }
     }
 }
@@ -96,7 +95,7 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean) {
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(Color.Black)
             .cornerRadius(20.dp)
             .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
     ) {
@@ -105,7 +104,7 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean) {
             Text(
                 text = it,
                 maxLines = 2,
-                style = TextStyle(color = GlanceTheme.colors.error, fontSize = 11.sp),
+                style = TextStyle(color = errorRed, fontSize = 11.sp),
                 modifier = GlanceModifier.padding(end = 8.dp, bottom = 4.dp),
             )
         }
@@ -137,20 +136,19 @@ private fun Header(snapshot: Snapshot?, refreshing: Boolean) {
         // gg.deals' API terms ask for a visible credit that links to them.
         Text(
             text = "GG.deals",
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Bold),
             modifier = GlanceModifier.clickable(viewUrl("https://gg.deals/")),
         )
         Text(
             text = status,
             maxLines = 1,
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.End),
+            style = TextStyle(color = white, fontSize = 12.sp, textAlign = TextAlign.End),
             modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(actionStartActivity<MainActivity>()),
         )
         Image(
-            provider = ImageProvider(R.drawable.ic_refresh),
+            provider = ImageProvider(R.drawable.arcticons_refresh),
             contentDescription = "Refresh",
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-            modifier = GlanceModifier.size(36.dp).padding(9.dp).clickable(actionRunCallback<RefreshAction>()),
+            modifier = GlanceModifier.size(36.dp).padding(8.dp).clickable(actionRunCallback<RefreshAction>()),
         )
     }
 }
@@ -168,21 +166,20 @@ private fun DealRow(deal: Deal) {
         Image(
             provider = ImageProvider(deal.shop.icon),
             contentDescription = deal.shop.label,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-            modifier = GlanceModifier.size(14.dp),
+            modifier = GlanceModifier.size(18.dp),
         )
         Spacer(GlanceModifier.width(8.dp))
         Text(
             text = deal.title,
             maxLines = 1,
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+            style = TextStyle(color = white, fontSize = 13.sp),
             modifier = GlanceModifier.defaultWeight(),
         )
         Text(
             text = percent,
             maxLines = 1,
             style = TextStyle(
-                color = if (deal.atl) atlGreen else GlanceTheme.colors.onSurfaceVariant,
+                color = if (deal.atl) atlGreen else white,
                 fontSize = 13.sp,
                 fontWeight = if (deal.atl) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.End,
@@ -193,7 +190,7 @@ private fun DealRow(deal: Deal) {
             text = formatPrice(deal),
             maxLines = 1,
             style = TextStyle(
-                color = GlanceTheme.colors.onSurface,
+                color = white,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.End,
@@ -212,16 +209,16 @@ private fun Message(text: String, onClick: Action?) {
     ) {
         Text(
             text = text,
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center),
+            style = TextStyle(color = white, fontSize = 13.sp, textAlign = TextAlign.Center),
         )
     }
 }
 
 private val Shop.icon: Int
     get() = when (this) {
-        Shop.STEAM -> R.drawable.ic_shop_steam
-        Shop.STORE -> R.drawable.ic_shop_store
-        Shop.KEYSHOP -> R.drawable.ic_shop_key
+        Shop.STEAM -> R.drawable.arcticons_steam
+        Shop.STORE -> R.drawable.arcticons_shopping
+        Shop.KEYSHOP -> R.drawable.arcticons_key
     }
 
 private val Shop.label: String
