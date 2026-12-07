@@ -11,12 +11,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.currentState
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
@@ -31,6 +34,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.action.ActionParameters
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -43,6 +47,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentHeight
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -68,6 +73,8 @@ private val errorRed = ColorProvider(Color(0xFFFF8A80))
 /** Below this height (about one home-screen row) the header moves to the end of the list. */
 private val tallHeight = 120.dp
 
+private val collapsedKey = booleanPreferencesKey("collapsed")
+
 class DealsWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(DpSize(180.dp, 40.dp), DpSize(180.dp, tallHeight)),
@@ -76,9 +83,11 @@ class DealsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = DealStore.get(context)
         provideContent {
+            val prefs = currentState<Preferences>()
+            val collapsed = prefs[collapsedKey] ?: false
             val snapshot by store.snapshot.collectAsState()
             val refreshing by store.refreshing.collectAsState()
-            DealsContent(snapshot, refreshing)
+            DealsContent(snapshot, refreshing, collapsed)
         }
     }
 }
@@ -99,45 +108,68 @@ class RefreshAction : ActionCallback {
     }
 }
 
+class ToggleCollapseAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[collapsedKey] = !(prefs[collapsedKey] ?: false)
+        }
+        DealsWidget().update(context, glanceId)
+    }
+}
+
 /**
  * Tall widget: header, error, then the list. One row high: the list fills the widget and
  * the header and error sit after the last deal, so the visible lines are all deals.
+ * Tapping the GG.deals header bar collapses the card to a single line (and expands it again).
  */
 @Composable
-private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean) {
+private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean, collapsed: Boolean) {
     val compact = LocalSize.current.height < tallHeight
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(Color.Black)
-            .cornerRadius(20.dp)
-            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+    Box(
+        modifier = GlanceModifier.fillMaxSize(),
+        contentAlignment = Alignment.TopStart,
     ) {
-        if (!compact) {
-            Header(snapshot, refreshing)
-            ErrorLine(snapshot?.error)
+        val cardSize = if (collapsed) {
+            GlanceModifier.fillMaxWidth().wrapContentHeight()
+        } else {
+            GlanceModifier.fillMaxSize()
         }
-        when {
-            snapshot == null || (snapshot.updatedAt == 0L && snapshot.deals.isEmpty()) -> Message(
-                when {
-                    refreshing -> "Loading prices…"
-                    compact && snapshot?.error != null -> snapshot.error
-                    else -> "Tap to add your gg.deals API key and Steam profile"
-                },
-                actionStartActivity<MainActivity>(),
-            )
-            snapshot.deals.isEmpty() -> Message(
-                if (compact && snapshot.error != null) snapshot.error else "No offers for your wishlist right now",
-                actionStartActivity<MainActivity>(),
-            )
-            else -> LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                items(snapshot.deals, itemId = { it.appId.toLong() }) { DealRow(it) }
-                if (compact) {
-                    item(itemId = -1L) {
-                        Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
-                            Header(snapshot, refreshing)
-                            ErrorLine(snapshot.error)
+        Column(
+            modifier = cardSize
+                .appWidgetBackground()
+                .background(Color.Black)
+                .cornerRadius(20.dp)
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        ) {
+            if (collapsed) {
+                Header(snapshot, refreshing)
+                return@Column
+            }
+            if (!compact) {
+                Header(snapshot, refreshing)
+                ErrorLine(snapshot?.error)
+            }
+            when {
+                snapshot == null || (snapshot.updatedAt == 0L && snapshot.deals.isEmpty()) -> Message(
+                    when {
+                        refreshing -> "Loading prices…"
+                        compact && snapshot?.error != null -> snapshot.error
+                        else -> "Tap to add your gg.deals API key and Steam profile"
+                    },
+                    actionStartActivity<MainActivity>(),
+                )
+                snapshot.deals.isEmpty() -> Message(
+                    if (compact && snapshot.error != null) snapshot.error else "No offers for your wishlist right now",
+                    actionStartActivity<MainActivity>(),
+                )
+                else -> LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+                    items(snapshot.deals, itemId = { it.appId.toLong() }) { DealRow(it) }
+                    if (compact) {
+                        item(itemId = -1L) {
+                            Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
+                                Header(snapshot, refreshing)
+                                ErrorLine(snapshot.error)
+                            }
                         }
                     }
                 }
@@ -169,18 +201,24 @@ private fun Header(snapshot: Snapshot?, refreshing: Boolean) {
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // gg.deals' API terms ask for a visible credit that links to them.
-        Text(
-            text = "GG.deals",
-            style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-            modifier = GlanceModifier.clickable(viewUrl("https://gg.deals/")),
-        )
-        Text(
-            text = status,
-            maxLines = 1,
-            style = TextStyle(color = white, fontSize = 12.sp, textAlign = TextAlign.End),
-            modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(actionStartActivity<MainActivity>()),
-        )
+        Row(
+            modifier = GlanceModifier
+                .defaultWeight()
+                .padding(vertical = 8.dp)
+                .clickable(actionRunCallback<ToggleCollapseAction>()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "GG.deals",
+                style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            )
+            Text(
+                text = status,
+                maxLines = 1,
+                style = TextStyle(color = white, fontSize = 12.sp, textAlign = TextAlign.End),
+                modifier = GlanceModifier.defaultWeight().padding(start = 8.dp),
+            )
+        }
         Image(
             provider = ImageProvider(R.drawable.arcticons_refresh),
             contentDescription = "Refresh",

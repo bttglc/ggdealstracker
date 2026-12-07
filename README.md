@@ -15,7 +15,7 @@ Unofficial, not affiliated with GG.deals. Prices come from the [GG.deals API](ht
 3. Make your Steam wishlist public: Steam, Edit profile, Privacy settings, "Game details: Public".
 4. Tap "Add widget", or long-press the home screen and add "Wishlist deals".
 
-Tap a row to open the game on gg.deals, the refresh icon to update now, and the time to open the settings.
+Tap a row to open the game on gg.deals, the GG.deals header bar to collapse or expand the widget to a single line, and the refresh icon to update now.
 
 ## What the widget shows
 
@@ -58,4 +58,4 @@ Price data from [GG.deals](https://gg.deals/).
 
 Widget icons are [Arcticons](https://github.com/Arcticons-Team/Arcticons) by the Arcticons team, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): `steam`, `shopping`, `key` and `emoji_anticlockwise_downwards_and_upwards_open_circle_arrows`. They were converted from SVG to Android vector drawables with the stroke width raised from 1 to 2.5 so they stay legible at 18dp. The converted files, `app/src/main/res/drawable/arcticons_*.xml`, are under the same CC BY-SA 4.0 license.
 
-The launcher icon is a price-tag outline drawn for this app in the Arcticons line style, with a transparent background. Its shape follows the "local_offer" icon from [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0).
+The launcher icon is a price-tag outline drawn for this app in the Arcticons line style (`tools/icon.py`), shipped as transparent mipmap PNGs with no background plate. Its shape follows the "local_offer" icon from [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0).
