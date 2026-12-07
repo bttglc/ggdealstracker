@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -57,7 +58,10 @@ import io.github.bttglc.ggdealstracker.R
 import io.github.bttglc.ggdealstracker.data.Deal
 import io.github.bttglc.ggdealstracker.data.DealStore
 import io.github.bttglc.ggdealstracker.data.Shop
+import io.github.bttglc.ggdealstracker.data.ShopFilter
 import io.github.bttglc.ggdealstracker.data.Snapshot
+import io.github.bttglc.ggdealstracker.data.SortMode
+import io.github.bttglc.ggdealstracker.data.filterAndSortDeals
 import io.github.bttglc.ggdealstracker.ui.MainActivity
 import io.github.bttglc.ggdealstracker.work.RefreshWorker
 import java.text.NumberFormat
@@ -67,13 +71,20 @@ import java.util.Locale
 
 // Always dark, whatever the system theme: black background, white text and icons.
 private val white = ColorProvider(Color.White)
-private val atlGreen = ColorProvider(Color(0xFF4CD97B))
+private val black = ColorProvider(Color.Black)
+private val mutedText = ColorProvider(Color(0xFFB5B5B5))
+private val chipBg = Color(0xFF1F1F1F)
+private val atlGreenColor = Color(0xFF4CD97B)
+private val atlGreen = ColorProvider(atlGreenColor)
 private val errorRed = ColorProvider(Color(0xFFFF8A80))
 
 /** Below this height (about one home-screen row) the header moves to the end of the list. */
 private val tallHeight = 120.dp
 
 private val collapsedKey = booleanPreferencesKey("collapsed")
+private val sortKey = stringPreferencesKey("sort")
+private val shopKey = stringPreferencesKey("shop")
+private val atlOnlyKey = booleanPreferencesKey("atl_only")
 
 class DealsWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(
@@ -85,9 +96,12 @@ class DealsWidget : GlanceAppWidget() {
         provideContent {
             val prefs = currentState<Preferences>()
             val collapsed = prefs[collapsedKey] ?: false
+            val sort = SortMode.fromName(prefs[sortKey])
+            val shop = ShopFilter.fromName(prefs[shopKey])
+            val atlOnly = prefs[atlOnlyKey] ?: false
             val snapshot by store.snapshot.collectAsState()
             val refreshing by store.refreshing.collectAsState()
-            DealsContent(snapshot, refreshing, collapsed)
+            DealsContent(snapshot, refreshing, collapsed, sort, shop, atlOnly)
         }
     }
 }
@@ -117,14 +131,62 @@ class ToggleCollapseAction : ActionCallback {
     }
 }
 
+class CycleSortAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[sortKey] = SortMode.fromName(prefs[sortKey]).next().name
+        }
+        DealsWidget().update(context, glanceId)
+    }
+}
+
+class ToggleAtlOnlyAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[atlOnlyKey] = !(prefs[atlOnlyKey] ?: false)
+        }
+        DealsWidget().update(context, glanceId)
+    }
+}
+
+class CycleShopFilterAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[shopKey] = ShopFilter.fromName(prefs[shopKey]).next().name
+        }
+        DealsWidget().update(context, glanceId)
+    }
+}
+
+class ResetFiltersAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[atlOnlyKey] = false
+            prefs[shopKey] = ShopFilter.ALL.name
+        }
+        DealsWidget().update(context, glanceId)
+    }
+}
+
 /**
- * Tall widget: header, error, then the list. One row high: the list fills the widget and
- * the header and error sit after the last deal, so the visible lines are all deals.
- * Tapping the GG.deals header bar collapses the card to a single line (and expands it again).
+ * Tall widget: header, sort/filter bar, error, then the list. One row high: the list fills
+ * the widget and the header, controls and error sit after the last deal, so the visible lines
+ * are all deals. Tapping the GG.deals header bar collapses the card to a single line.
  */
 @Composable
-private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean, collapsed: Boolean) {
+private fun DealsContent(
+    snapshot: Snapshot?,
+    refreshing: Boolean,
+    collapsed: Boolean,
+    sort: SortMode,
+    shop: ShopFilter,
+    atlOnly: Boolean,
+) {
     val compact = LocalSize.current.height < tallHeight
+    val filtered = atlOnly || shop != ShopFilter.ALL
+    val visibleDeals = snapshot?.let { filterAndSortDeals(it.deals, sort, shop, atlOnly) }.orEmpty()
+    val hasDeals = snapshot != null && snapshot.deals.isNotEmpty()
+
     Box(
         modifier = GlanceModifier.fillMaxSize(),
         contentAlignment = Alignment.TopStart,
@@ -142,11 +204,14 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean, collapsed: Bo
                 .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         ) {
             if (collapsed) {
-                Header(snapshot, refreshing)
+                Header(snapshot, refreshing, visibleDeals.size, filtered)
                 return@Column
             }
             if (!compact) {
-                Header(snapshot, refreshing)
+                Header(snapshot, refreshing, visibleDeals.size, filtered)
+                if (hasDeals) {
+                    ControlsBar(sort, shop, atlOnly)
+                }
                 ErrorLine(snapshot?.error)
             }
             when {
@@ -162,12 +227,17 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean, collapsed: Bo
                     if (compact && snapshot.error != null) snapshot.error else "No offers for your wishlist right now",
                     actionStartActivity<MainActivity>(),
                 )
+                visibleDeals.isEmpty() -> Message(
+                    if (compact) "No matches · Tap to reset" else "No offers match these filters\nTap to reset",
+                    actionRunCallback<ResetFiltersAction>(),
+                )
                 else -> LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                    items(snapshot.deals, itemId = { it.appId.toLong() }) { DealRow(it) }
+                    items(visibleDeals, itemId = { it.appId.toLong() }) { DealRow(it) }
                     if (compact) {
                         item(itemId = -1L) {
                             Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp)) {
-                                Header(snapshot, refreshing)
+                                Header(snapshot, refreshing, visibleDeals.size, filtered)
+                                ControlsBar(sort, shop, atlOnly)
                                 ErrorLine(snapshot.error)
                             }
                         }
@@ -175,6 +245,66 @@ private fun DealsContent(snapshot: Snapshot?, refreshing: Boolean, collapsed: Bo
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ControlsBar(sort: SortMode, shop: ShopFilter, atlOnly: Boolean) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            label = sort.label,
+            active = sort != SortMode.DEFAULT,
+            activeBg = Color.White,
+            inactiveText = white,
+            onClick = actionRunCallback<CycleSortAction>(),
+        )
+        Spacer(GlanceModifier.width(6.dp))
+        FilterChip(
+            label = "ATL only",
+            active = atlOnly,
+            activeBg = atlGreenColor,
+            inactiveText = mutedText,
+            onClick = actionRunCallback<ToggleAtlOnlyAction>(),
+        )
+        Spacer(GlanceModifier.width(6.dp))
+        FilterChip(
+            label = shop.label,
+            active = shop != ShopFilter.ALL,
+            activeBg = Color.White,
+            inactiveText = mutedText,
+            onClick = actionRunCallback<CycleShopFilterAction>(),
+        )
+    }
+}
+
+@Composable
+private fun FilterChip(
+    label: String,
+    active: Boolean,
+    activeBg: Color,
+    inactiveText: ColorProvider,
+    onClick: Action,
+) {
+    Box(
+        modifier = GlanceModifier
+            .background(if (active) activeBg else chipBg)
+            .cornerRadius(12.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clickable(onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            maxLines = 1,
+            style = TextStyle(
+                color = if (active) black else inactiveText,
+                fontSize = 11.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            ),
+        )
     }
 }
 
@@ -190,12 +320,15 @@ private fun ErrorLine(error: String?) {
 }
 
 @Composable
-private fun Header(snapshot: Snapshot?, refreshing: Boolean) {
+private fun Header(snapshot: Snapshot?, refreshing: Boolean, visibleCount: Int, filtered: Boolean) {
     val context = LocalContext.current
     val status = when {
         refreshing -> "Updating…"
         snapshot == null || snapshot.updatedAt == 0L -> ""
-        else -> "${snapshot.deals.size} offers · ${DateFormat.getTimeFormat(context).format(Date(snapshot.updatedAt))}"
+        else -> {
+            val count = if (filtered) "$visibleCount/${snapshot.deals.size}" else "${snapshot.deals.size}"
+            "$count offers · ${DateFormat.getTimeFormat(context).format(Date(snapshot.updatedAt))}"
+        }
     }
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
@@ -300,6 +433,21 @@ private val Shop.label: String
         Shop.STEAM -> "Steam"
         Shop.STORE -> "Official store"
         Shop.KEYSHOP -> "Keyshop"
+    }
+
+private val SortMode.label: String
+    get() = when (this) {
+        SortMode.DEFAULT -> "↕ ATL"
+        SortMode.PRICE -> "↕ €"
+        SortMode.DISCOUNT -> "↕ %"
+        SortMode.TITLE -> "↕ A–Z"
+    }
+
+private val ShopFilter.label: String
+    get() = when (this) {
+        ShopFilter.ALL -> "All"
+        ShopFilter.OFFICIAL -> "Official"
+        ShopFilter.STEAM -> "Steam"
     }
 
 private fun viewUrl(url: String): Action =

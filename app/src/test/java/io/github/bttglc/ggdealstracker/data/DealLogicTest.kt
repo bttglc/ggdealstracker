@@ -133,11 +133,54 @@ class DealLogicTest {
     @Test
     fun `snapshot survives a JSON round trip`() {
         val snap = Snapshot(
-            deals = listOf(Deal(7, "T", "u", 1234, "EUR", Shop.KEYSHOP, null, true)),
+            deals = listOf(
+                Deal(
+                    appId = 7,
+                    title = "T",
+                    url = "u",
+                    priceCents = 1234,
+                    currency = "EUR",
+                    shop = Shop.KEYSHOP,
+                    discountPercent = 60,
+                    atl = true,
+                    retail = RetailOffer(1999, Shop.STEAM, 33, false),
+                ),
+                Deal(8, "T2", "u2", 500, "EUR", Shop.STORE, null, false),
+            ),
             updatedAt = 42,
             wishlistSize = 3,
             error = null,
         )
         assertEquals(snap, Snapshot.fromJson(snap.toJson()))
+    }
+
+    @Test
+    fun `keyshop deal keeps official fallback for official and steam filters`() {
+        val steam = buildDeal(1, gg(2500, 1800, 2500, 1500), SteamPrice(5000, 2500, "EUR"))!!
+        assertEquals(Shop.KEYSHOP, steam.shop)
+        assertFalse(steam.atl)
+
+        val official = filterAndSortDeals(listOf(steam), shop = ShopFilter.OFFICIAL)
+        assertEquals(1, official.size)
+        assertEquals(2500L, official[0].priceCents)
+        assertEquals(Shop.STEAM, official[0].shop)
+        assertEquals(50, official[0].discountPercent)
+        assertTrue(official[0].atl)
+
+        val steamOnly = filterAndSortDeals(listOf(steam), shop = ShopFilter.STEAM, atlOnly = true)
+        assertEquals(listOf(1), steamOnly.map { it.appId })
+    }
+
+    @Test
+    fun `sorts by price, discount and title and filters ATL only`() {
+        val a = Deal(1, "Zelda", "", 999, "EUR", Shop.STORE, 50, false)
+        val b = Deal(2, "Alpha", "", 1999, "EUR", Shop.STEAM, 20, true)
+        val c = Deal(3, "Mid", "", 1499, "EUR", Shop.KEYSHOP, 75, false)
+
+        assertEquals(listOf(2, 3, 1), filterAndSortDeals(listOf(a, b, c), sort = SortMode.DEFAULT).map { it.appId })
+        assertEquals(listOf(1, 3, 2), filterAndSortDeals(listOf(a, b, c), sort = SortMode.PRICE).map { it.appId })
+        assertEquals(listOf(3, 1, 2), filterAndSortDeals(listOf(a, b, c), sort = SortMode.DISCOUNT).map { it.appId })
+        assertEquals(listOf(2, 3, 1), filterAndSortDeals(listOf(a, b, c), sort = SortMode.TITLE).map { it.appId })
+        assertEquals(listOf(2), filterAndSortDeals(listOf(a, b, c), atlOnly = true).map { it.appId })
     }
 }

@@ -15,7 +15,7 @@ Unofficial, not affiliated with GG.deals. Prices come from the [GG.deals API](ht
 3. Make your Steam wishlist public: Steam, Edit profile, Privacy settings, "Game details: Public".
 4. Tap "Add widget", or long-press the home screen and add "Wishlist deals".
 
-Tap a row to open the game on gg.deals, the GG.deals header bar to collapse or expand the widget to a single line, and the refresh icon to update now.
+Tap a row to open the game on gg.deals, the GG.deals header bar to collapse or expand the widget to a single line, the bar underneath to sort (ATL, price, discount, A–Z) or filter (ATL only, All / Official / Steam), and the refresh icon to update now.
 
 ## What the widget shows
 

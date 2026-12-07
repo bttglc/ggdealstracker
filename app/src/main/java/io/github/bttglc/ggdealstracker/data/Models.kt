@@ -15,6 +15,29 @@ enum class Shop {
     KEYSHOP,
 }
 
+/** Official-store price for a game when its cheapest overall offer is a keyshop. */
+data class RetailOffer(
+    val priceCents: Long,
+    val shop: Shop,
+    val discountPercent: Int?,
+    val atl: Boolean,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("priceCents", priceCents)
+        .put("shop", shop.name)
+        .put("discountPercent", discountPercent ?: JSONObject.NULL)
+        .put("atl", atl)
+
+    companion object {
+        fun fromJson(o: JSONObject) = RetailOffer(
+            priceCents = o.getLong("priceCents"),
+            shop = Shop.valueOf(o.getString("shop")),
+            discountPercent = if (o.isNull("discountPercent")) null else o.getInt("discountPercent"),
+            atl = o.getBoolean("atl"),
+        )
+    }
+}
+
 data class Deal(
     val appId: Int,
     val title: String,
@@ -27,6 +50,8 @@ data class Deal(
     val discountPercent: Int?,
     /** Current price is at or below gg.deals' historical low for the same shop type. */
     val atl: Boolean,
+    /** Best official-store offer when [shop] is [Shop.KEYSHOP], so official-only filtering keeps the game. */
+    val retail: RetailOffer? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("appId", appId)
@@ -37,6 +62,7 @@ data class Deal(
         .put("shop", shop.name)
         .put("discountPercent", discountPercent ?: JSONObject.NULL)
         .put("atl", atl)
+        .apply { if (retail != null) put("retail", retail.toJson()) }
 
     companion object {
         fun fromJson(o: JSONObject) = Deal(
@@ -48,6 +74,7 @@ data class Deal(
             shop = Shop.valueOf(o.getString("shop")),
             discountPercent = if (o.isNull("discountPercent")) null else o.getInt("discountPercent"),
             atl = o.getBoolean("atl"),
+            retail = o.optJSONObject("retail")?.let(RetailOffer::fromJson),
         )
     }
 }
